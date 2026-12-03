@@ -1,5 +1,6 @@
 server:
   port: 8088
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -20,6 +21,8 @@ spring:
                 allowedOriginPatterns:
                   - "http://localhost:*"
                   - "http://127.0.0.1:*"
+                  - "http://*"
+                  - "https://*"
                 allowedMethods: "*"
                 allowedHeaders: "*"
                 allowCredentials: true
@@ -40,7 +43,7 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: ${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}
   instance:
     prefer-ip-address: true
 

@@ -1,6 +1,11 @@
 import axiosClient from '../api/axiosClient';
 
 const departureService = {
+  // 0. Lấy tất cả đợt khởi hành của mọi Tour (Master Schedule)
+  getAllDepartures: () => {
+    return axiosClient.get('/admin/departures');
+  },
+
   // 1. Lấy tất cả đợt khởi hành theo Tour ID
   getDeparturesByTourId: (tourId) => {
     return axiosClient.get(`/admin/departures/tour/${tourId}`);

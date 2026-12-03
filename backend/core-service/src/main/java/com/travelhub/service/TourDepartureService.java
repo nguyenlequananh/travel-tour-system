@@ -23,4 +23,6 @@ public interface TourDepartureService {
 
     // 5. Đổi trạng thái chuyến đi (vd: Chuyển sang CANCELLED hoặc CLOSED)
     void changeDepartureStatus(Long id, DepartureStatus status);
+        // 0. Lấy toàn bộ đợt khởi hành của tất cả Tour (ưu tiên chuyến sắp đi gần nhất lên đầu)
+    List<TourDepartureResponse> getAllDepartures();
 }

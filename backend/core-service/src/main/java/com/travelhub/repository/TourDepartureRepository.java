@@ -14,7 +14,11 @@ import java.util.Optional;
 @Repository
 public interface TourDepartureRepository extends JpaRepository<TourDeparture, Long> {
 
+        // Lấy tất cả đợt khởi hành kèm thông tin Tour (dùng JOIN FETCH tránh lỗi N+1)
+    @Query("SELECT d FROM TourDeparture d JOIN FETCH d.tour ORDER BY d.departureDate ASC, d.id ASC")
+    List<TourDeparture> findAllWithTourOrderByDepartureDateAsc();
     // Sắp xếp các đợt khởi hành theo ngày đi từ gần nhất -> xa nhất
+
     @Query("SELECT d FROM TourDeparture d WHERE d.tour.id = :tourId ORDER BY d.departureDate ASC, d.id ASC")
     List<TourDeparture> findAllByTourId(@Param("tourId") Long tourId);
 

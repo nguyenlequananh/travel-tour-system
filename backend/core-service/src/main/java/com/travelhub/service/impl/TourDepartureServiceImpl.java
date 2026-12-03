@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import com.travelhub.service.TourDepartureService;
 
 import lombok.RequiredArgsConstructor;
+import com.travelhub.entity.TourGuide;
+import com.travelhub.repository.TourGuideRepository;
 
 import com.travelhub.dto.request.TourDepartureCreateRequest;
 import com.travelhub.dto.request.TourDepartureUpdateRequest;
@@ -24,14 +26,38 @@ import com.travelhub.repository.TourRepository;
 public class TourDepartureServiceImpl implements TourDepartureService {
     public final TourDepartureRepository repository;
     public final TourRepository tourRepository;
+        public final TourGuideRepository tourGuideRepository; 
 
     @Override
+    @Transactional(readOnly = true)
+    public List<TourDepartureResponse> getAllDepartures() {
+        LocalDate today = LocalDate.now();
+        return repository.findAllWithTourOrderByDepartureDateAsc()
+                .stream()
+                .sorted((a, b) -> {
+                    boolean aPast = a.getDepartureDate().isBefore(today);
+                    boolean bPast = b.getDepartureDate().isBefore(today);
+                    if (aPast != bPast) return aPast ? 1 : -1; // Chuyến sắp đi lên trên
+                    return aPast
+                            ? b.getDepartureDate().compareTo(a.getDepartureDate()) // Đã qua: gần nhất lên trước
+                            : a.getDepartureDate().compareTo(b.getDepartureDate()); // Sắp đi: gần nhất lên trước
+                })
+                .map(this::toResponseWithLeadGuide)
+                .toList();
+    }
+     @Override
     @Transactional(readOnly = true)
     public List<TourDepartureResponse> getDeparturesByTourId(Long tourId) {
         return repository.findAllByTourId(tourId)
                 .stream()
-                .map(TourDepartureResponse::fromEntity)
+                .map(this::toResponseWithLeadGuide)
                 .toList();
+    }
+    private TourDepartureResponse toResponseWithLeadGuide(TourDeparture departure) {
+        TourGuide leadGuide = (tourGuideRepository != null)
+                ? tourGuideRepository.findByDepartureIdAndIsLeadGuideTrue(departure.getId()).orElse(null)
+                : null;
+        return TourDepartureResponse.fromEntity(departure, leadGuide);
     }
 
     @Override

@@ -21,10 +21,14 @@ import {
   SafetyCertificateOutlined,
   ThunderboltOutlined,
   CustomerServiceOutlined,
+  SwapOutlined,
+  CheckOutlined,
+  CloseOutlined,
 } from '@ant-design/icons';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import tourService from '../../services/tourService';
 import categoryService from '../../services/categoryService';
+import TourCompareModal from '../../components/TourCompareModal';
 
 const HomePage = () => {
   const [tours, setTours] = useState([]);
@@ -60,6 +64,36 @@ const HomePage = () => {
   // Phân trang (9 card = 3 hàng x 3 cột cân đối)
   const [pageSize] = useState(9);
   const [totalElements, setTotalElements] = useState(0);
+
+  // So sánh 2-3 tour trực quan + phân tích AI
+  const [compareTours, setCompareTours] = useState([]);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+
+  const handleToggleCompare = (e, tour) => {
+    e.stopPropagation();
+    const exists = compareTours.some((t) => t.id === tour.id);
+    if (exists) {
+      setCompareTours((prev) => prev.filter((t) => t.id !== tour.id));
+      return;
+    }
+    if (compareTours.length >= 3) {
+      message.warning('Chỉ có thể so sánh tối đa 3 tour cùng lúc!');
+      return;
+    }
+    setCompareTours((prev) => [
+      ...prev,
+      {
+        id: tour.id,
+        tourCode: tour.tourCode,
+        name: tour.name,
+        featuredImage: tour.featuredImage,
+      },
+    ]);
+  };
+
+  const handleRemoveCompare = (tourId) => {
+    setCompareTours((prev) => prev.filter((t) => t.id !== tourId));
+  };
 
   // 3. Tải danh mục công khai
   useEffect(() => {
@@ -498,6 +532,40 @@ const HomePage = () => {
                         {isIntl ? 'Quốc tế' : tour.categoryName || 'Trong nước'}
                       </span>
 
+                      {/* Nút chọn So sánh tour góc trên phải */}
+                      {(() => {
+                        const isCompared = compareTours.some((t) => t.id === tour.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleCompare(e, tour)}
+                            title={isCompared ? 'Bỏ khỏi danh sách so sánh' : 'Thêm vào so sánh (tối đa 3 tour)'}
+                            style={{
+                              position: 'absolute',
+                              top: 14,
+                              right: 14,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              padding: '4px 11px',
+                              borderRadius: 999,
+                              fontSize: 12,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              border: isCompared ? '1px solid #5eead4' : '1px solid rgba(255,255,255,0.45)',
+                              background: isCompared ? '#e85d04' : 'rgba(15, 23, 42, 0.72)',
+                              backdropFilter: 'blur(4px)',
+                              color: '#ffffff',
+                              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
+                              transition: 'all 0.2s ease',
+                            }}
+                          >
+                            {isCompared ? <CheckOutlined /> : <SwapOutlined />}
+                            {isCompared ? 'Đã chọn' : 'So sánh'}
+                          </button>
+                        );
+                      })()}
+
                       {/* Thời lượng & Mã tour góc dưới ảnh */}
                       <div
                         style={{
@@ -653,6 +721,106 @@ const HomePage = () => {
           )}
         </>
       )}
+
+      {/* 7. THANH NỔI SO SÁNH TOUR (STICKY BAR CĂN GIỮA, KHÔNG ĐÈ NÚT CHAT AI) */}
+      {compareTours.length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 20,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 999,
+            background: '#0b2545',
+            color: '#ffffff',
+            padding: '10px 16px',
+            borderRadius: 16,
+            boxShadow: '0 14px 36px rgba(11, 37, 69, 0.35)',
+            border: '1px solid rgba(94, 234, 212, 0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            maxWidth: 'calc(100vw - 240px)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {compareTours.map((t) => (
+              <div
+                key={t.id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: 'rgba(255,255,255,0.12)',
+                  padding: '4px 10px 4px 5px',
+                  borderRadius: 999,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                }}
+              >
+                <img
+                  src={
+                    t.featuredImage?.startsWith('http')
+                      ? t.featuredImage
+                      : 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=100'
+                  }
+                  alt={t.name}
+                  style={{ width: 24, height: 24, borderRadius: '50%', objectFit: 'cover' }}
+                />
+                <span
+                  style={{
+                    maxWidth: 130,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {t.name}
+                </span>
+                <CloseOutlined
+                  onClick={() => handleRemoveCompare(t.id)}
+                  style={{ fontSize: 10, cursor: 'pointer', opacity: 0.85 }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <Space size={8}>
+            <Button
+              size="small"
+              type="text"
+              onClick={() => setCompareTours([])}
+              style={{ color: '#cbd5e1', fontWeight: 600 }}
+            >
+              Xóa hết
+            </Button>
+            <Button
+              type="primary"
+              size="middle"
+              icon={<SwapOutlined />}
+              disabled={compareTours.length < 2}
+              onClick={() => setIsCompareOpen(true)}
+              style={{
+                borderRadius: 10,
+                fontWeight: 700,
+                background: compareTours.length >= 2 ? '#e85d04' : undefined,
+                borderColor: compareTours.length >= 2 ? '#e85d04' : undefined,
+              }}
+            >
+              So sánh ngay ({compareTours.length}/3)
+            </Button>
+          </Space>
+        </div>
+      )}
+
+      {/* 8. MODAL SO SÁNH 2-3 TOUR + PHÂN TÍCH GEMINI AI */}
+      <TourCompareModal
+        open={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        tourIds={compareTours.map((t) => t.id)}
+        onRemoveTour={handleRemoveCompare}
+      />
     </div>
   );
 };

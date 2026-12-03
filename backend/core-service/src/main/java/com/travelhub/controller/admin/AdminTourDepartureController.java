@@ -88,4 +88,14 @@ public class AdminTourDepartureController {
 
         return ResponseEntity.ok(response);
     }
+        // 0. Lấy tất cả đợt khởi hành của mọi Tour (Master Schedule Table)
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<TourDepartureResponse>>> getAllDepartures() {
+        ApiResponse<List<TourDepartureResponse>> response = ApiResponse.<List<TourDepartureResponse>>builder()
+                .status(200)
+                .message("Lấy danh sách tất cả đợt khởi hành thành công")
+                .data(departureService.getAllDepartures())
+                .build();
+        return ResponseEntity.ok(response);
+    }
 }

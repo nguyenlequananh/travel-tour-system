@@ -6,6 +6,7 @@ import com.lowagie.text.FontFactory;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
@@ -34,6 +35,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,8 +70,8 @@ public class ExportServiceImpl implements ExportService {
 
         // Lọc theo tháng và năm
         List<Payment> monthlyPayments = allPayments.stream()
-                .filter(p -> p.getPaymentTime() != null 
-                        && p.getPaymentTime().getMonthValue() == month 
+                .filter(p -> p.getPaymentTime() != null
+                        && p.getPaymentTime().getMonthValue() == month
                         && p.getPaymentTime().getYear() == year)
                 .toList();
 
@@ -203,7 +205,7 @@ public class ExportServiceImpl implements ExportService {
             sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 8));
 
             Row r1 = sheet.createRow(1);
-            r1.createCell(0).setCellValue("Ngày khởi hành: " + departure.getDepartureDate().format(DATE_FORMATTER) 
+            r1.createCell(0).setCellValue("Ngày khởi hành: " + departure.getDepartureDate().format(DATE_FORMATTER)
                     + " | Ngày về: " + departure.getReturnDate().format(DATE_FORMATTER)
                     + " | Tổng khách: " + passengers.size() + " người");
             sheet.addMergedRegion(new CellRangeAddress(1, 1, 0, 8));
@@ -258,27 +260,27 @@ public class ExportServiceImpl implements ExportService {
             PdfWriter.getInstance(document, out);
             document.open();
 
-            // Font chữ OpenPDF (sử dụng java.awt.Color)
-            com.lowagie.text.Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 18, Color.BLUE);
-            com.lowagie.text.Font subTitleFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.GRAY);
-            com.lowagie.text.Font boldFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.BLACK);
-            com.lowagie.text.Font regularFont = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.BLACK);
-            com.lowagie.text.Font successFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new Color(46, 125, 50));
+            // Nhúng font TrueType Unicode (BaseFont.IDENTITY_H + EMBEDDED) từ classpath để hiển thị chuẩn 100% tiếng Việt có dấu (Đ, ễ, đ...)
+            com.lowagie.text.Font titleFont = createUnicodeFont("fonts/arialbd.ttf", 17, new Color(11, 37, 69));
+            com.lowagie.text.Font subTitleFont = createUnicodeFont("fonts/arial.ttf", 10, Color.GRAY);
+            com.lowagie.text.Font boldFont = createUnicodeFont("fonts/arialbd.ttf", 10.5f, Color.BLACK);
+            com.lowagie.text.Font regularFont = createUnicodeFont("fonts/arial.ttf", 10, Color.BLACK);
+            com.lowagie.text.Font successFont = createUnicodeFont("fonts/arialbd.ttf", 11.5f, new Color(13, 110, 110));
 
             // Header Công ty
-            Paragraph title = new Paragraph("TRAVELHUB ENTERPRISE - E-TICKET & INVOICE", titleFont);
+            Paragraph title = new Paragraph("TRAVELHUB ENTERPRISE — VÉ ĐIỆN TỬ & HÓA ĐƠN", titleFont);
             title.setAlignment(Element.ALIGN_CENTER);
             document.add(title);
 
-            Paragraph sub = new Paragraph("ELECTRONIC BOOKING CONFIRMATION & PAYMENT RECEIPT", subTitleFont);
+            Paragraph sub = new Paragraph("XÁC NHẬN ĐẶT TOUR ĐIỆN TỬ & BIÊN LAI THANH TOÁN (E-TICKET)", subTitleFont);
             sub.setAlignment(Element.ALIGN_CENTER);
-            sub.setSpacingAfter(15);
+            sub.setSpacingAfter(14);
             document.add(sub);
 
             // Khung Trạng thái thanh toán
-            Paragraph statusP = new Paragraph("STATUS: PAID IN FULL VIA VNPAY SANDBOX (VERIFIED)", successFont);
+            Paragraph statusP = new Paragraph("TRẠNG THÁI: ĐÃ THANH TOÁN ĐỦ QUA VNPAY (ĐÃ XÁC THỰC)", successFont);
             statusP.setAlignment(Element.ALIGN_CENTER);
-            statusP.setSpacingAfter(15);
+            statusP.setSpacingAfter(14);
             document.add(statusP);
 
             // Bảng Thông tin Tour & Khách hàng
@@ -286,23 +288,23 @@ public class ExportServiceImpl implements ExportService {
             infoTable.setWidthPercentage(100);
             infoTable.setSpacingAfter(15);
 
-            infoTable.addCell(createCell("Booking Code: " + booking.getBookingCode(), boldFont));
-            infoTable.addCell(createCell("Booking Date: " + booking.getCreatedAt().format(DATE_TIME_FORMATTER), regularFont));
+            infoTable.addCell(createCell("Mã đơn đặt tour: " + booking.getBookingCode(), boldFont));
+            infoTable.addCell(createCell("Ngày đặt: " + booking.getCreatedAt().format(DATE_TIME_FORMATTER), regularFont));
 
-            infoTable.addCell(createCell("Tour Name: " + booking.getDeparture().getTour().getName(), boldFont));
-            infoTable.addCell(createCell("Departure Date: " + booking.getDeparture().getDepartureDate().format(DATE_FORMATTER), regularFont));
+            infoTable.addCell(createCell("Tên Tour: " + booking.getDeparture().getTour().getName(), boldFont));
+            infoTable.addCell(createCell("Ngày khởi hành: " + booking.getDeparture().getDepartureDate().format(DATE_FORMATTER), regularFont));
 
-            infoTable.addCell(createCell("Primary Contact: " + booking.getContactName(), regularFont));
-            infoTable.addCell(createCell("Phone: " + booking.getContactPhone() + " | Email: " + booking.getContactEmail(), regularFont));
+            infoTable.addCell(createCell("Người liên hệ: " + booking.getContactName(), regularFont));
+            infoTable.addCell(createCell("SĐT: " + booking.getContactPhone() + " | Email: " + booking.getContactEmail(), regularFont));
 
-            String pickup = booking.getPickupPoint() != null ? booking.getPickupPoint().getLocationName() : "Main Meeting Point";
-            infoTable.addCell(createCell("Meeting/Pickup Point: " + pickup, regularFont));
-            infoTable.addCell(createCell("Total Passengers: " + booking.getTotalPassengers() + " person(s)", regularFont));
+            String pickup = booking.getPickupPoint() != null ? booking.getPickupPoint().getLocationName() : "Tự túc tại điểm tập trung";
+            infoTable.addCell(createCell("Điểm đón xe: " + pickup, regularFont));
+            infoTable.addCell(createCell("Tổng số khách: " + booking.getTotalPassengers() + " hành khách", regularFont));
 
             document.add(infoTable);
 
             // Bảng Danh sách hành khách
-            Paragraph pHeader = new Paragraph("PASSENGER MANIFEST:", boldFont);
+            Paragraph pHeader = new Paragraph("DANH SÁCH HÀNH KHÁCH ĐI ĐOÀN:", boldFont);
             pHeader.setSpacingAfter(8);
             document.add(pHeader);
 
@@ -311,18 +313,18 @@ public class ExportServiceImpl implements ExportService {
             passTable.setWidths(new float[]{1, 4, 2, 2});
             passTable.setSpacingAfter(15);
 
-            passTable.addCell(createHeaderCell("No.", boldFont));
-            passTable.addCell(createHeaderCell("Passenger Name", boldFont));
-            passTable.addCell(createHeaderCell("Type", boldFont));
-            passTable.addCell(createHeaderCell("Gender", boldFont));
+            passTable.addCell(createHeaderCell("STT", boldFont));
+            passTable.addCell(createHeaderCell("Họ và Tên Hành Khách", boldFont));
+            passTable.addCell(createHeaderCell("Đối Tượng", boldFont));
+            passTable.addCell(createHeaderCell("Giới Tính", boldFont));
 
             List<BookingPassenger> passengers = booking.getPassengers();
             for (int i = 0; i < passengers.size(); i++) {
                 BookingPassenger bp = passengers.get(i);
                 passTable.addCell(createCell(String.valueOf(i + 1), regularFont));
                 passTable.addCell(createCell(bp.getFullName(), regularFont));
-                passTable.addCell(createCell(bp.getPassengerType() != null ? bp.getPassengerType().name() : "ADULT", regularFont));
-                passTable.addCell(createCell(bp.getGender() != null ? bp.getGender().name() : "MALE", regularFont));
+                passTable.addCell(createCell(bp.getPassengerType() != null && bp.getPassengerType().name().equals("CHILD") ? "Trẻ em" : "Người lớn", regularFont));
+                passTable.addCell(createCell(bp.getGender() != null && bp.getGender().name().equals("FEMALE") ? "Nữ" : "Nam", regularFont));
             }
             document.add(passTable);
 
@@ -332,13 +334,13 @@ public class ExportServiceImpl implements ExportService {
             priceTable.setHorizontalAlignment(Element.ALIGN_RIGHT);
             priceTable.setSpacingAfter(20);
 
-            priceTable.addCell(createCell("Total Amount Paid:", boldFont));
+            priceTable.addCell(createCell("Tổng tiền đã thanh toán:", boldFont));
             priceTable.addCell(createCell(CURRENCY_FORMAT.format(booking.getTotalAmount()), boldFont));
 
             document.add(priceTable);
 
             // Footer
-            Paragraph footer = new Paragraph("Thank you for choosing TravelHub Enterprise. Wish you a wonderful journey!\nSupport Hotline: 1900 6868 | Email: support@travelhub.com", subTitleFont);
+            Paragraph footer = new Paragraph("Cảm ơn quý khách đã tin tưởng lựa chọn TravelHub Enterprise. Chúc quý khách có một chuyến đi tuyệt vời!\nHotline hỗ trợ 24/7: 1900 8888 | Email: support@travelhub.vn", subTitleFont);
             footer.setAlignment(Element.ALIGN_CENTER);
             document.add(footer);
 
@@ -347,6 +349,24 @@ public class ExportServiceImpl implements ExportService {
         } catch (Exception e) {
             log.error("Lỗi xuất PDF vé tour: ", e);
             throw new RuntimeException("Không thể tạo file PDF vé tour: " + e.getMessage());
+        }
+    }
+
+    private com.lowagie.text.Font createUnicodeFont(String classpathFont, float size, Color color) {
+        try {
+            byte[] fontBytes = new ClassPathResource(classpathFont).getInputStream().readAllBytes();
+            BaseFont baseFont = BaseFont.createFont(
+                    classpathFont,
+                    BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED,
+                    true,
+                    fontBytes,
+                    null
+            );
+            return new com.lowagie.text.Font(baseFont, size, com.lowagie.text.Font.NORMAL, color);
+        } catch (Exception ex) {
+            log.warn("Không nạp được font Unicode {}, quay về Helvetica mặc định: {}", classpathFont, ex.getMessage());
+            return FontFactory.getFont(FontFactory.HELVETICA, size, color);
         }
     }
 

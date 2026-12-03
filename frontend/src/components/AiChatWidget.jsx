@@ -1,26 +1,38 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Button, Input, Card, Avatar, Spin, message } from 'antd';
+import { Button, Input, Card, Avatar, Spin, Tag, message } from 'antd';
 import {
   RobotOutlined,
   SendOutlined,
   CloseOutlined,
   UserOutlined,
   MessageOutlined,
+  EnvironmentOutlined,
+  ClockCircleOutlined,
+  StarFilled,
+  ArrowRightOutlined,
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import aiService from '../services/aiService';
 
 const QUICK_PROMPTS = [
-  'Gợi ý tour biển 3 ngày từ TP.HCM',
-  'Tour miền Bắc ngắm cảnh đẹp',
+  'Gợi ý tour biển dưới 5 triệu từ TP.HCM',
+  'Tour miền Bắc 3 ngày cảnh đẹp',
   'Tour quốc tế nổi bật hiện nay',
 ];
 
+const formatVnd = (value) => {
+  if (value == null) return 'Liên hệ';
+  return `${Number(value).toLocaleString('vi-VN')} đ`;
+};
+
 const AiChatWidget = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
     {
       sender: 'ai',
-      text: 'Xin chào! Tôi là trợ lý du lịch AI của TravelHub. Bạn muốn đi đâu, mấy ngày hoặc ngân sách khoảng bao nhiêu?',
+      text: 'Xin chào! Tôi là trợ lý du lịch AI của TravelHub. Bạn muốn đi đâu, mấy ngày hoặc ngân sách khoảng bao nhiêu? Tôi sẽ gợi ý ngay các tour đang mở bán phù hợp nhất!',
+      recommendedTours: [],
     },
   ]);
   const [inputValue, setInputValue] = useState('');
@@ -43,19 +55,40 @@ const AiChatWidget = () => {
 
     const userMsg = textToSend.trim();
     setInputValue('');
-    setMessages((prev) => [...prev, { sender: 'user', text: userMsg }]);
+    setMessages((prev) => [...prev, { sender: 'user', text: userMsg, recommendedTours: [] }]);
     setLoading(true);
 
     try {
       const res = await aiService.chat(userMsg);
-      const aiReply = res.data?.replyMessage || res.data || 'Xin lỗi, tôi chưa hiểu rõ ý bạn!';
-      setMessages((prev) => [...prev, { sender: 'ai', text: aiReply }]);
+      const data = res.data || {};
+      const aiReply =
+        typeof data === 'string'
+          ? data
+          : data.replyMessage || 'Xin lỗi, tôi chưa hiểu rõ ý bạn!';
+      const recommendedTours = Array.isArray(data.recommendedTours) ? data.recommendedTours : [];
+
+      setMessages((prev) => [
+        ...prev,
+        { sender: 'ai', text: aiReply, recommendedTours },
+      ]);
     } catch (err) {
       message.error(err.message || 'Lỗi kết nối tới trợ lý AI!');
-      setMessages((prev) => [...prev, { sender: 'ai', text: 'Xin lỗi, hệ thống AI đang bận. Bạn thử lại sau nhé!' }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: 'ai',
+          text: 'Xin lỗi, hệ thống AI đang bận. Bạn thử lại sau nhé!',
+          recommendedTours: [],
+        },
+      ]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleOpenTour = (tourId) => {
+    setIsOpen(false);
+    navigate(`/tours/${tourId}`);
   };
 
   return (
@@ -82,7 +115,7 @@ const AiChatWidget = () => {
         </Button>
       )}
 
-      {/* HỘP THOẠI CHAT AI */}
+      {/* HỘP THOẠI CHAT AI THẾ HỆ 2 (KÈM THẺ TOUR ĐẶT NGAY) */}
       {isOpen && (
         <Card
           title={
@@ -91,7 +124,9 @@ const AiChatWidget = () => {
                 <Avatar size={32} icon={<RobotOutlined />} style={{ backgroundColor: 'rgba(255,255,255,0.2)' }} />
                 <div style={{ lineHeight: 1.2 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 700 }}>Trợ Lý Du Lịch AI</div>
-                  <div style={{ fontSize: 11, opacity: 0.85, fontWeight: 400 }}>Gợi ý tour thông minh 24/7</div>
+                  <div style={{ fontSize: 11, opacity: 0.85, fontWeight: 400 }}>
+                    Gemini AI · Gợi ý & Đặt tour tức thì
+                  </div>
                 </div>
               </div>
               <Button
@@ -114,53 +149,152 @@ const AiChatWidget = () => {
               padding: 14,
               display: 'flex',
               flexDirection: 'column',
-              height: 430,
+              height: 470,
               background: '#f8fafc',
             },
           }}
           style={{
-            width: 365,
-            maxWidth: 'calc(100vw - 32px)',
+            width: 395,
+            maxWidth: 'calc(100vw - 28px)',
             borderRadius: 16,
-            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.2)',
+            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.22)',
             border: '1px solid #e2e8f0',
             overflow: 'hidden',
           }}
         >
-          {/* TIN NHẮN */}
+          {/* LUỒNG TIN NHẮN */}
           <div style={{ flex: 1, overflowY: 'auto', paddingRight: 4, marginBottom: 10 }}>
             {messages.map((msg, index) => (
-              <div
-                key={index}
-                style={{
-                  display: 'flex',
-                  justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start',
-                  alignItems: 'flex-end',
-                  marginBottom: 12,
-                  gap: 8,
-                }}
-              >
-                {msg.sender === 'ai' && (
-                  <Avatar icon={<RobotOutlined />} style={{ backgroundColor: '#0d6e6e', flexShrink: 0 }} size={28} />
-                )}
+              <div key={index} style={{ marginBottom: 14 }}>
                 <div
                   style={{
-                    maxWidth: '80%',
-                    padding: '10px 13px',
-                    borderRadius: msg.sender === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-                    fontSize: 13.5,
-                    lineHeight: 1.5,
-                    backgroundColor: msg.sender === 'user' ? '#0d6e6e' : '#ffffff',
-                    color: msg.sender === 'user' ? '#ffffff' : '#0f172a',
-                    border: msg.sender === 'user' ? 'none' : '1px solid #e2e8f0',
-                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
-                    whiteSpace: 'pre-wrap',
+                    display: 'flex',
+                    justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start',
+                    alignItems: 'flex-end',
+                    gap: 8,
                   }}
                 >
-                  {msg.text}
+                  {msg.sender === 'ai' && (
+                    <Avatar icon={<RobotOutlined />} style={{ backgroundColor: '#0d6e6e', flexShrink: 0 }} size={28} />
+                  )}
+                  <div
+                    style={{
+                      maxWidth: '83%',
+                      padding: '10px 13px',
+                      borderRadius: msg.sender === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+                      fontSize: 13.5,
+                      lineHeight: 1.55,
+                      backgroundColor: msg.sender === 'user' ? '#0d6e6e' : '#ffffff',
+                      color: msg.sender === 'user' ? '#ffffff' : '#0f172a',
+                      border: msg.sender === 'user' ? 'none' : '1px solid #e2e8f0',
+                      boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {msg.text}
+                  </div>
+                  {msg.sender === 'user' && (
+                    <Avatar icon={<UserOutlined />} style={{ backgroundColor: '#e85d04', flexShrink: 0 }} size={28} />
+                  )}
                 </div>
-                {msg.sender === 'user' && (
-                  <Avatar icon={<UserOutlined />} style={{ backgroundColor: '#e85d04', flexShrink: 0 }} size={28} />
+
+                {/* THẺ TOUR ĐỀ XUẤT THẬT TỪ DATABASE (BẤM ĐẶT NGAY) */}
+                {msg.sender === 'ai' && msg.recommendedTours && msg.recommendedTours.length > 0 && (
+                  <div
+                    style={{
+                      paddingLeft: 36,
+                      marginTop: 8,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0d6e6e', textTransform: 'uppercase' }}>
+                      Tour gợi ý đang mở bán ({msg.recommendedTours.length})
+                    </div>
+                    {msg.recommendedTours.map((tour) => (
+                      <div
+                        key={tour.id}
+                        onClick={() => handleOpenTour(tour.id)}
+                        style={{
+                          display: 'flex',
+                          gap: 10,
+                          padding: 9,
+                          background: '#ffffff',
+                          borderRadius: 12,
+                          border: '1px solid #cbd5e1',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s ease',
+                          boxShadow: '0 2px 6px rgba(15, 23, 42, 0.05)',
+                        }}
+                      >
+                        <img
+                          src={
+                            tour.featuredImage?.startsWith('http')
+                              ? tour.featuredImage
+                              : 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=300'
+                          }
+                          alt={tour.name}
+                          style={{
+                            width: 72,
+                            height: 68,
+                            borderRadius: 8,
+                            objectFit: 'cover',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                          <div>
+                            <div
+                              style={{
+                                fontSize: 12.5,
+                                fontWeight: 700,
+                                color: '#0f172a',
+                                lineHeight: 1.3,
+                                overflow: 'hidden',
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical',
+                              }}
+                              title={tour.name}
+                            >
+                              {tour.name}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              <span>
+                                <EnvironmentOutlined style={{ color: '#0d6e6e' }} /> {tour.destinationCity}
+                              </span>
+                              <span>
+                                <ClockCircleOutlined /> {tour.durationDays}N{tour.durationNights}Đ
+                              </span>
+                              {tour.averageRating > 0 && (
+                                <span style={{ color: '#d97706', fontWeight: 600 }}>
+                                  <StarFilled /> {tour.averageRating}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 800, color: '#e85d04' }}>
+                              Từ {formatVnd(tour.minPrice)}
+                            </span>
+                            <Tag
+                              color="#0d6e6e"
+                              style={{
+                                margin: 0,
+                                borderRadius: 6,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: '1px 7px',
+                              }}
+                            >
+                              Xem & Đặt <ArrowRightOutlined style={{ fontSize: 10 }} />
+                            </Tag>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             ))}
@@ -205,7 +339,7 @@ const AiChatWidget = () => {
                   }}
                 >
                   <Spin size="small" style={{ marginRight: 8 }} />
-                  Đang tìm tour phù hợp cho bạn...
+                  Đang phân tích dữ liệu tour & giá vé...
                 </div>
               </div>
             )}
@@ -216,7 +350,7 @@ const AiChatWidget = () => {
           <div style={{ display: 'flex', gap: 8, background: '#fff', padding: 6, borderRadius: 12, border: '1px solid #e2e8f0' }}>
             <Input
               variant="borderless"
-              placeholder="Hỏi về điểm đến, ngân sách..."
+              placeholder="Hỏi về điểm đến, ngân sách, số ngày..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onPressEnter={() => handleSend()}

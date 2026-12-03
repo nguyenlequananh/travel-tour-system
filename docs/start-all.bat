@@ -1,6 +1,10 @@
 @echo off
 title TravelHub Launcher
 
+echo [0/5] Dang tat cac tien trinh Java cu (neu co)...
+taskkill /F /IM java.exe >nul 2>&1
+timeout /t 2 /nobreak > nul
+
 echo [1/5] Dang khoi dong Eureka Server (8761)...
 start "1. EUREKA SERVER (:8761)" cmd /k "cd /d D:\CNTT\Nam4\J2EE\Travel_Tour_System\backend\eureka-server && mvnw.cmd spring-boot:run"
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Table, Button, Space, Tag, Modal, Form, InputNumber, Select,
   DatePicker, message, Input, Card, Checkbox, Popconfirm, Divider, List, TimePicker,
@@ -6,9 +6,9 @@ import {
 } from 'antd';
 import {
   PlusOutlined, EditOutlined, CalendarOutlined, SearchOutlined,
-  CheckOutlined, TeamOutlined, DeleteOutlined, UserOutlined, PhoneOutlined,
+  TeamOutlined, DeleteOutlined, UserOutlined, PhoneOutlined,
   EnvironmentOutlined, ClockCircleOutlined, UploadOutlined, DownloadOutlined,
-  InboxOutlined, CheckCircleOutlined, WarningOutlined
+  InboxOutlined, CheckCircleOutlined, WarningOutlined, ReloadOutlined
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import departureService from '../services/departureService';
@@ -16,20 +16,22 @@ import guideService from '../services/guideService';
 import tourService from '../services/tourService';
 
 const TourDepartureManagement = () => {
-  const [selectedTour, setSelectedTour] = useState(null);
+  const [allTours, setAllTours] = useState([]);
   const [departures, setDepartures] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Bộ lọc nhanh trên bảng tổng
+  const [keyword, setKeyword] = useState('');
+  const [filterTourId, setFilterTourId] = useState(undefined);
+  const [filterStatus, setFilterStatus] = useState(undefined);
+  const [onlyMissingGuide, setOnlyMissingGuide] = useState(false);
+
+  // Modal Thêm / Sửa Đợt khởi hành
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [modalTourId, setModalTourId] = useState(null);
   const [form] = Form.useForm();
-
-  // STATE CHO MODAL CHỌN TOUR
-  const [isSelectTourModalOpen, setIsSelectTourModalOpen] = useState(false);
-  const [tourList, setTourList] = useState([]);
-  const [tourLoading, setTourLoading] = useState(false);
-  const [tourKeyword, setTourKeyword] = useState('');
-  const [tourPagination, setTourPagination] = useState({ current: 1, pageSize: 5, total: 0 });
 
   // ================= STATE CHO MODAL PHÂN CÔNG HƯỚNG DẪN VIÊN =================
   const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
@@ -53,44 +55,21 @@ const TourDepartureManagement = () => {
   const [batchUploading, setBatchUploading] = useState(false);
   const [batchResult, setBatchResult] = useState(null);
 
-  // 1. Tải danh sách Tour cho Modal chọn
-  const fetchTourListForModal = async (page = 0, size = 5, keyword = '') => {
-    setTourLoading(true);
+  // 1. Tải toàn bộ danh sách Tour (cho dropdown lọc & dropdown tạo mới)
+  const fetchAllTours = async () => {
     try {
-      const params = { page, size, sortBy: 'id', order: 'DESC' };
-      if (keyword) params.keyword = keyword;
-
-      const res = await tourService.getAdminTours(params);
-      const pageData = res.data;
-
-      setTourList(pageData.data || []);
-      setTourPagination({
-        current: pageData.pageNumber + 1,
-        pageSize: pageData.pageSize,
-        total: pageData.totalElements,
-      });
-
-      if (!selectedTour && pageData.data?.length > 0) {
-        setSelectedTour(pageData.data[0]);
-      }
+      const res = await tourService.getAllAdminTours();
+      setAllTours(res.data || []);
     } catch (err) {
-      message.error(err.message || 'Lỗi tải danh sách tour!');
-    } finally {
-      setTourLoading(false);
+      console.error('Lỗi tải danh sách tour:', err);
     }
   };
 
-  const handleOpenSelectTourModal = () => {
-    fetchTourListForModal(0, tourPagination.pageSize, tourKeyword);
-    setIsSelectTourModalOpen(true);
-  };
-
-  // 2. Tải danh sách đợt khởi hành của Tour đang chọn
-  const fetchDepartures = async (tourId) => {
-    if (!tourId) return;
+  // 2. Tải TẤT CẢ đợt khởi hành của mọi Tour
+  const fetchDepartures = async () => {
     setLoading(true);
     try {
-      const res = await departureService.getDeparturesByTourId(tourId);
+      const res = await departureService.getAllDepartures();
       setDepartures(res.data || []);
     } catch (err) {
       message.error(err.message || 'Lỗi tải danh sách đợt khởi hành');
@@ -100,29 +79,36 @@ const TourDepartureManagement = () => {
   };
 
   useEffect(() => {
-    const initDefaultTour = async () => {
-      try {
-        const res = await tourService.getAdminTours({ page: 0, size: 1, sortBy: 'id', order: 'DESC' });
-        if (res.data?.data?.length > 0) {
-          setSelectedTour(res.data.data[0]);
-        }
-      } catch (e) {
-        console.error(e);
-      }
-    };
-    initDefaultTour();
+    fetchAllTours();
+    fetchDepartures();
   }, []);
 
-  useEffect(() => {
-    if (selectedTour?.id) {
-      fetchDepartures(selectedTour.id);
-    }
-  }, [selectedTour]);
+  // Lọc tức thì trên bảng tổng theo 4 tiêu chí
+  const filteredDepartures = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return departures.filter((d) => {
+      if (filterTourId && d.tourId !== filterTourId) return false;
+      if (filterStatus && d.status !== filterStatus) return false;
+      if (onlyMissingGuide && d.leadGuideName) return false;
+      if (kw) {
+        const matchCode = d.tourCode?.toLowerCase().includes(kw);
+        const matchName = d.tourName?.toLowerCase().includes(kw);
+        const matchGuide = d.leadGuideName?.toLowerCase().includes(kw);
+        if (!matchCode && !matchName && !matchGuide) return false;
+      }
+      return true;
+    });
+  }, [departures, keyword, filterTourId, filterStatus, onlyMissingGuide]);
+
+  const activeModalTour = useMemo(
+    () => allTours.find((t) => t.id === modalTourId) || null,
+    [allTours, modalTourId]
+  );
 
   // Helper tự động tính Ngày về = Ngày đi + (durationDays - 1)
-  const calculateReturnDate = (departureDate, tour = selectedTour) => {
+  const calculateReturnDate = (departureDate, tourObj = activeModalTour) => {
     if (!departureDate) return null;
-    const durationDays = tour?.durationDays ? Math.max(1, Number(tour.durationDays)) : 1;
+    const durationDays = tourObj?.durationDays ? Math.max(1, Number(tourObj.durationDays)) : 1;
     return departureDate.add(durationDays - 1, 'day');
   };
 
@@ -130,10 +116,13 @@ const TourDepartureManagement = () => {
   const handleOpenModal = (record = null) => {
     if (record) {
       setEditingId(record.id);
+      setModalTourId(record.tourId);
+      const tourObj = allTours.find((t) => t.id === record.tourId);
       const depDate = dayjs(record.departureDate);
       form.setFieldsValue({
+        tourId: record.tourId,
         departureDate: depDate,
-        returnDate: calculateReturnDate(depDate, selectedTour) || dayjs(record.returnDate),
+        returnDate: calculateReturnDate(depDate, tourObj) || dayjs(record.returnDate),
         adultPrice: record.adultPrice,
         childPrice: record.childPrice,
         singleRoomSupplement: record.singleRoomSupplement,
@@ -143,6 +132,11 @@ const TourDepartureManagement = () => {
     } else {
       setEditingId(null);
       form.resetFields();
+      const defaultTourId = filterTourId || undefined;
+      setModalTourId(defaultTourId || null);
+      if (defaultTourId) {
+        form.setFieldsValue({ tourId: defaultTourId });
+      }
     }
     setIsModalOpen(true);
   };
@@ -150,7 +144,7 @@ const TourDepartureManagement = () => {
   const handleSubmit = async (values) => {
     setSubmitting(true);
     try {
-      const { returnDate, ...restValues } = values;
+      const { returnDate, tourId, ...restValues } = values;
       const payload = {
         ...restValues,
         departureDate: values.departureDate.format('YYYY-MM-DD'),
@@ -160,11 +154,11 @@ const TourDepartureManagement = () => {
         await departureService.updateDeparture(editingId, payload);
         message.success('Cập nhật đợt khởi hành thành công!');
       } else {
-        await departureService.createDeparture({ ...payload, tourId: selectedTour.id });
+        await departureService.createDeparture({ ...payload, tourId });
         message.success('Mở bán đợt khởi hành mới thành công!');
       }
       setIsModalOpen(false);
-      fetchDepartures(selectedTour.id);
+      fetchDepartures();
     } catch (err) {
       message.error(err.message || 'Lỗi khi lưu đợt khởi hành');
     } finally {
@@ -176,7 +170,7 @@ const TourDepartureManagement = () => {
     try {
       await departureService.changeStatus(id, status);
       message.success('Cập nhật trạng thái thành công!');
-      fetchDepartures(selectedTour.id);
+      fetchDepartures();
     } catch (err) {
       message.error(err.message || 'Lỗi khi cập nhật trạng thái');
     }
@@ -215,7 +209,7 @@ const TourDepartureManagement = () => {
 
       const resAssigned = await guideService.getGuidesByDepartureId(selectedDepartureForGuide.id);
       setAssignedGuides(resAssigned.data || []);
-      fetchDepartures(selectedTour.id);
+      fetchDepartures();
     } catch (err) {
       message.error(err.message || 'Lỗi phân công!');
     }
@@ -228,7 +222,7 @@ const TourDepartureManagement = () => {
 
       const resAssigned = await guideService.getGuidesByDepartureId(selectedDepartureForGuide.id);
       setAssignedGuides(resAssigned.data || []);
-      fetchDepartures(selectedTour.id);
+      fetchDepartures();
     } catch (err) {
       message.error(err.message || 'Lỗi hủy phân công');
     }
@@ -332,9 +326,7 @@ const TourDepartureManagement = () => {
       const res = await departureService.importDeparturesBatch(batchFile);
       setBatchResult(res.data);
       message.success(res.message || 'Chạy Spring Batch Import thành công!');
-      if (selectedTour?.id) {
-        fetchDepartures(selectedTour.id);
-      }
+      fetchDepartures();
     } catch (err) {
       message.error(err.message || 'Lỗi khi chạy Spring Batch Import!');
     } finally {
@@ -342,48 +334,63 @@ const TourDepartureManagement = () => {
     }
   };
 
-  // ================= CÁC CỘT CỦA BẢNG ĐỢT KHỞI HÀNH =================
+  // ================= CÁC CỘT CỦA BẢNG ĐIỀU PHỐI LỊCH KHỞI HÀNH TỔNG =================
   const columns = [
     {
-      title: 'Thời gian đi',
-      key: 'dates',
+      title: 'Tour Du Lịch',
+      key: 'tourInfo',
+      width: 260,
       render: (_, r) => (
         <div>
-          <strong>{dayjs(r.departureDate).format('DD/MM/YYYY')}</strong> ➔ {dayjs(r.returnDate).format('DD/MM/YYYY')}
+          <Tag color="cyan" style={{ fontWeight: 700, marginBottom: 4 }}>{r.tourCode}</Tag>
+          <div style={{ fontWeight: 700, color: '#0b2545', lineHeight: 1.35 }}>{r.tourName}</div>
         </div>
       ),
     },
     {
-      title: 'Giá vé người lớn',
-      dataIndex: 'adultPrice',
-      key: 'adultPrice',
-      render: (p) => <strong style={{ color: '#d4380d' }}>{Number(p).toLocaleString('vi-VN')} đ</strong>,
+      title: 'Thời gian đi',
+      key: 'dates',
+      width: 175,
+      render: (_, r) => {
+        const isPast = dayjs(r.departureDate).isBefore(dayjs(), 'day');
+        return (
+          <div>
+            <strong>{dayjs(r.departureDate).format('DD/MM/YYYY')}</strong> ➔ {dayjs(r.returnDate).format('DD/MM/YYYY')}
+            {isPast && <div><Tag color="default" style={{ marginTop: 3, fontSize: 11 }}>Đã khởi hành</Tag></div>}
+          </div>
+        );
+      },
     },
     {
-      title: 'Giá vé trẻ em',
-      dataIndex: 'childPrice',
-      key: 'childPrice',
-      render: (p) => `${Number(p).toLocaleString('vi-VN')} đ`,
+      title: 'Giá vé (NL / TE)',
+      key: 'prices',
+      width: 155,
+      render: (_, r) => (
+        <div>
+          <strong style={{ color: '#d4380d' }}>{Number(r.adultPrice).toLocaleString('vi-VN')} đ</strong>
+          <div style={{ fontSize: 12, color: '#64748b' }}>TE: {Number(r.childPrice).toLocaleString('vi-VN')} đ</div>
+        </div>
+      ),
     },
     {
-      title: 'Ghế trống / Tổng',
+      title: 'Ghế trống',
       key: 'seats',
+      width: 105,
       render: (_, r) => (
         <span>
-          <b style={{ color: r.availableSeats > 0 ? '#52c41a' : '#f5222d' }}>{r.availableSeats}</b> / {r.maxSeats} chỗ
+          <b style={{ color: r.availableSeats > 0 ? '#52c41a' : '#f5222d' }}>{r.availableSeats}</b> / {r.maxSeats}
         </span>
       ),
     },
     {
-      title: 'Hướng dẫn viên',
+      title: 'Trưởng đoàn (HDV)',
       key: 'guideInfo',
+      width: 170,
       render: (_, r) => (
         <div>
           {r.leadGuideName ? (
             <div>
-              <Tag color="blue" icon={<UserOutlined />}>
-                ⭐ {r.leadGuideName}
-              </Tag>
+              <Tag color="blue" icon={<UserOutlined />}>⭐ {r.leadGuideName}</Tag>
               {r.leadGuidePhone && (
                 <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
                   <PhoneOutlined /> {r.leadGuidePhone}
@@ -399,9 +406,11 @@ const TourDepartureManagement = () => {
     {
       title: 'Trạng thái',
       key: 'status',
+      width: 135,
       render: (_, r) => (
-        <Select value={r.status} style={{ width: 130 }} onChange={(val) => handleChangeStatus(r.id, val)}>
+        <Select value={r.status} style={{ width: 125 }} onChange={(val) => handleChangeStatus(r.id, val)}>
           <Select.Option value="OPEN">Mở bán</Select.Option>
+          <Select.Option value="SOLD_OUT">Hết chỗ</Select.Option>
           <Select.Option value="CLOSED">Khóa sổ</Select.Option>
           <Select.Option value="CANCELLED">Hủy chuyến</Select.Option>
         </Select>
@@ -410,30 +419,27 @@ const TourDepartureManagement = () => {
     {
       title: 'Hành động',
       key: 'action',
+      width: 255,
       render: (_, record) => (
-        <Space>
+        <Space size={6} wrap>
           <Button icon={<EditOutlined />} size="small" type="primary" ghost onClick={() => handleOpenModal(record)}>
             Sửa
           </Button>
-
-          {/* NÚT PHÂN CÔNG HƯỚNG DẪN VIÊN */}
           <Button
             icon={<TeamOutlined />}
             size="small"
             style={{ color: '#52c41a', borderColor: '#52c41a' }}
             onClick={() => handleOpenGuideModal(record)}
           >
-            Phân công HDV
+            HDV
           </Button>
-
-          {/* NÚT QUẢN LÝ ĐIỂM ĐÓN XE */}
           <Button
             icon={<EnvironmentOutlined />}
             size="small"
             style={{ color: '#1890ff', borderColor: '#1890ff' }}
             onClick={() => handleOpenPickupModal(record)}
           >
-            Điểm đón xe
+            Điểm đón
           </Button>
         </Space>
       ),
@@ -442,119 +448,94 @@ const TourDepartureManagement = () => {
 
   return (
     <Card>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
         <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <CalendarOutlined style={{ color: '#0d6e6e' }} /> Quản lý Lịch Khởi Hành
+          <CalendarOutlined style={{ color: '#0d6e6e' }} /> Quản lý Lịch Khởi Hành (Tổng hợp)
         </h2>
         <Space wrap>
           <Button icon={<UploadOutlined />} onClick={handleOpenBatchModal}>
             Import CSV (Spring Batch)
           </Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal(null)} disabled={!selectedTour}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal(null)}>
             Mở Bán Đợt Mới
           </Button>
         </Space>
       </div>
 
-      {/* THANH HIỂN THỊ TOUR ĐANG CHỌN */}
+      {/* THANH BỘ LỌC NHANH 1 DÒNG (MẶC ĐỊNH HIỆN TẤT CẢ CÁC CHUYẾN ĐI) */}
       <div
         style={{
-          marginBottom: 18,
-          background: '#e6f4f1',
-          border: '1px solid #99d5cc',
-          padding: '14px 18px',
+          marginBottom: 16,
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          padding: '12px 14px',
           borderRadius: 12,
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 12,
+          alignItems: 'center',
+          gap: 10,
         }}
       >
-        <div>
-          <span style={{ color: '#475569', marginRight: 8, fontSize: 13.5 }}>Tour đang quản lý lịch:</span>
-          {selectedTour ? (
-            <Space size={8} wrap>
-              <strong style={{ fontSize: 15.5, color: '#0b2545' }}>
-                [{selectedTour.tourCode}] {selectedTour.name} ({selectedTour.departureCity} ➔ {selectedTour.destinationCity})
-              </strong>
-              <Tag color="cyan">
-                {selectedTour.durationDays || 1}N{selectedTour.durationNights ?? 0}Đ
-              </Tag>
-            </Space>
-          ) : (
-            <span style={{ color: '#dc2626', fontWeight: 600 }}>Chưa chọn tour nào</span>
-          )}
-        </div>
-        <Button type="primary" icon={<SearchOutlined />} onClick={handleOpenSelectTourModal}>
-          Chọn / Đổi Tour Khác
+        <Input
+          allowClear
+          prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+          placeholder="Tìm mã tour, tên tour, tên HDV..."
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          style={{ width: 240 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="Lọc theo Tour (Tất cả Tour)"
+          value={filterTourId}
+          onChange={(val) => setFilterTourId(val)}
+          style={{ width: 290 }}
+          options={allTours.map((t) => ({
+            value: t.id,
+            label: `[${t.tourCode}] ${t.name}`,
+          }))}
+        />
+        <Select
+          allowClear
+          placeholder="Tất cả trạng thái"
+          value={filterStatus}
+          onChange={(val) => setFilterStatus(val)}
+          style={{ width: 155 }}
+        >
+          <Select.Option value="OPEN">Mở bán (OPEN)</Select.Option>
+          <Select.Option value="SOLD_OUT">Hết chỗ (SOLD_OUT)</Select.Option>
+          <Select.Option value="CLOSED">Khóa sổ (CLOSED)</Select.Option>
+          <Select.Option value="CANCELLED">Đã hủy (CANCELLED)</Select.Option>
+        </Select>
+        <Checkbox checked={onlyMissingGuide} onChange={(e) => setOnlyMissingGuide(e.target.checked)}>
+          Chỉ hiện chuyến <b>chưa có HDV</b>
+        </Checkbox>
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => {
+            setKeyword('');
+            setFilterTourId(undefined);
+            setFilterStatus(undefined);
+            setOnlyMissingGuide(false);
+            fetchDepartures();
+          }}
+        >
+          Làm mới
         </Button>
       </div>
 
-      <Table columns={columns} dataSource={departures} rowKey="id" loading={loading} scroll={{ x: 960 }} />
+      <Table
+        columns={columns}
+        dataSource={filteredDepartures}
+        rowKey="id"
+        loading={loading}
+        pagination={{ pageSize: 10, showTotal: (total) => `Tổng ${total} đợt khởi hành` }}
+        scroll={{ x: 1120 }}
+      />
 
-      {/* ================= 1. MODAL CHỌN TOUR ================= */}
-      <Modal
-        title="Chọn Tour Du Lịch"
-        open={isSelectTourModalOpen}
-        onCancel={() => setIsSelectTourModalOpen(false)}
-        width={850}
-        footer={[
-          <Button key="close" type="primary" onClick={() => setIsSelectTourModalOpen(false)}>
-            Hoàn Tất Chọn
-          </Button>
-        ]}
-      >
-        <div style={{ marginBottom: 12 }}>
-          <Input
-            placeholder="Nhập mã tour hoặc tên tour cần tìm..."
-            prefix={<SearchOutlined />}
-            allowClear
-            value={tourKeyword}
-            onChange={(e) => {
-              setTourKeyword(e.target.value);
-              fetchTourListForModal(0, tourPagination.pageSize, e.target.value);
-            }}
-            size="large"
-          />
-        </div>
-
-        <Table
-          dataSource={tourList}
-          rowKey="id"
-          loading={tourLoading}
-          pagination={tourPagination}
-          onChange={(pagin) => fetchTourListForModal(pagin.current - 1, pagin.pageSize, tourKeyword)}
-          size="small"
-          columns={[
-            { title: 'Mã Tour', dataIndex: 'tourCode', key: 'tourCode', render: (c) => <Tag color="blue">{c}</Tag> },
-            { title: 'Tên Tour', dataIndex: 'name', key: 'name', render: (t) => <strong>{t}</strong> },
-            { title: 'Lộ trình', key: 'route', render: (_, r) => `${r.departureCity} ➔ ${r.destinationCity}` },
-            {
-              title: 'Hành động',
-              key: 'action',
-              render: (_, record) => {
-                const isCurrent = selectedTour?.id === record.id;
-                return (
-                  <Button
-                    type={isCurrent ? 'default' : 'primary'}
-                    icon={isCurrent ? <CheckOutlined style={{ color: '#52c41a' }} /> : null}
-                    size="small"
-                    onClick={() => {
-                      setSelectedTour(record);
-                      setIsSelectTourModalOpen(false);
-                    }}
-                  >
-                    {isCurrent ? 'Đang chọn' : 'Chọn Tour này'}
-                  </Button>
-                );
-              },
-            },
-          ]}
-        />
-      </Modal>
-
-      {/* ================= 2. MODAL THÊM / SỬA ĐỢT KHỞI HÀNH ================= */}
+      {/* ================= 1. MODAL THÊM / SỬA ĐỢT KHỞI HÀNH ================= */}
       <Modal
         title={editingId ? 'Sửa Đợt Khởi Hành' : 'Mở Bán Đợt Khởi Hành Mới'}
         open={isModalOpen}
@@ -563,18 +544,43 @@ const TourDepartureManagement = () => {
         destroyOnClose
       >
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
+          <Form.Item
+            name="tourId"
+            label="Thuộc Tour Du Lịch"
+            rules={[{ required: true, message: 'Vui lòng chọn Tour!' }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn tour muốn mở lịch..."
+              disabled={Boolean(editingId)}
+              onChange={(val) => {
+                setModalTourId(val);
+                const tourObj = allTours.find((t) => t.id === val);
+                const curDate = form.getFieldValue('departureDate');
+                if (curDate) {
+                  form.setFieldValue('returnDate', calculateReturnDate(curDate, tourObj));
+                }
+              }}
+              options={allTours.map((t) => ({
+                value: t.id,
+                label: `[${t.tourCode}] ${t.name} (${t.durationDays || 1}N${t.durationNights ?? 0}Đ)`,
+              }))}
+            />
+          </Form.Item>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <Form.Item name="departureDate" label="Ngày đi" rules={[{ required: true, message: 'Chọn ngày đi!' }]}>
               <DatePicker
                 style={{ width: '100%' }}
                 format="DD/MM/YYYY"
                 disabledDate={(current) => current && current < dayjs().startOf('day')}
-                onChange={(date) => form.setFieldValue('returnDate', calculateReturnDate(date, selectedTour))}
+                onChange={(date) => form.setFieldValue('returnDate', calculateReturnDate(date, activeModalTour))}
               />
             </Form.Item>
             <Form.Item
               name="returnDate"
-              label={`Ngày về (Tự động: ${selectedTour?.durationDays || 1}N${selectedTour?.durationNights ?? 0}Đ)`}
+              label={`Ngày về (Tự động: ${activeModalTour?.durationDays || 1}N${activeModalTour?.durationNights ?? 0}Đ)`}
             >
               <DatePicker
                 style={{ width: '100%' }}
@@ -644,7 +650,7 @@ const TourDepartureManagement = () => {
           <div>
             {/* THÔNG TIN CHUYẾN ĐI */}
             <div style={{ background: '#f5f5f5', padding: 12, borderRadius: 8, marginBottom: 16 }}>
-              <div>Tour: <b>{selectedTour?.name}</b></div>
+              <div>Tour: <b>{selectedDepartureForGuide.tourName}</b></div>
               <div>
                 Thời gian: <b>{dayjs(selectedDepartureForGuide.departureDate).format('DD/MM/YYYY')}</b> ➔ <b>{dayjs(selectedDepartureForGuide.returnDate).format('DD/MM/YYYY')}</b>
               </div>
@@ -751,7 +757,7 @@ const TourDepartureManagement = () => {
           <div>
             {/* THÔNG TIN CHUYẾN ĐI */}
             <div style={{ background: '#f5f5f5', padding: 12, borderRadius: 8, marginBottom: 16 }}>
-              <div>Tour: <b>{selectedTour?.name}</b></div>
+              <div>Tour: <b>{selectedDepartureForPickup.tourName}</b></div>
               <div>
                 Khởi hành: <b>{dayjs(selectedDepartureForPickup.departureDate).format('DD/MM/YYYY')}</b>
                 {' ➔ '}Về: <b>{dayjs(selectedDepartureForPickup.returnDate).format('DD/MM/YYYY')}</b>

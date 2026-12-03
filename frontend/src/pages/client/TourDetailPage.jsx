@@ -43,6 +43,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import dayjs from 'dayjs';
 import tourService from '../../services/tourService';
 import reviewService from '../../services/reviewService';
+import TourRouteMap from '../../components/TourRouteMap';
 import departureService from '../../services/departureService';
 import promotionService from '../../services/promotionService';
 import bookingService from '../../services/bookingService';
@@ -519,6 +520,9 @@ const TourDetailPage = () => {
               {tour.description || tour.summary}
             </p>
           </Card>
+
+          {/* BẢN ĐỒ LỘ TRÌNH HÀNH TRÌNH TƯƠNG TÁC (LEAFLET + OPENSTREETMAP) */}
+          <TourRouteMap tour={tour} itineraries={itineraries} />
 
           {/* LỊCH TRÌNH CHI TIẾT */}
           <Card
