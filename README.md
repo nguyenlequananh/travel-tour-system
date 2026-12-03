@@ -2,7 +2,8 @@
 
 > **Đồ Án Cuối Kỳ Học Phần Chuyên Đề J2EE (Mã HP: `841468` — Nhóm `01` — 4 TC)**  
 > **Sinh viên thực hiện:** Nguyễn Lê Quân Anh (MSSV: `3123411016`) — Khoa Công nghệ Thông tin, Trường Đại học Sài Gòn (SGU)  
-> Kiến trúc **Spring Cloud Microservices (4 dịch vụ)** tách độc lập với **Frontend SPA (React 19 + Ant Design 6)**, tích hợp **Netflix Eureka**, **Spring Cloud Gateway (WebFlux/Netty + JWT GlobalFilter)**, **Database per Service**, **Google OAuth2**, **VNPay Sandbox (HMAC-SHA512)**, **RabbitMQ (Retry 3x & DLQ)**, **Spring Batch 6 (Import CSV Chunk)**, **WebSocket Real-time**, **Google Gemini AI**, **Xuất Excel/PDF**, **Spring Test Pyramid (65/65 PASS)** và **Docker Compose (7 containers)**.
+> 🌐 **Live Cloud Demo (HTTPS):** https://103-82-195-201.sslip.io · 📡 **Eureka Registry:** `http://103.82.195.201:8761` *(Triển khai thực tế 7 Docker Containers + Caddy SSL Let's Encrypt trên CloudFly Ubuntu 22.04 VPS)*  
+> Kiến trúc **Spring Cloud Microservices (4 dịch vụ)** tách độc lập với **Frontend SPA (React 19 + Ant Design 6)**, tích hợp **Netflix Eureka**, **Spring Cloud Gateway (WebFlux/Netty + JWT GlobalFilter)**, **Database per Service**, **Google OAuth2**, **VNPay Sandbox (HMAC-SHA512)**, **RabbitMQ (Retry 3x & DLQ)**, **Spring Batch 6 (Import CSV Chunk)**, **WebSocket Real-time**, **Google Gemini AI (3 tính năng + Grounding)**, **Bản đồ lộ trình Leaflet**, **Xuất Excel/PDF tiếng Việt Unicode**, **Spring Test Pyramid (65/65 PASS)**, **Tool Load-Test Overbooking Python** và **Docker Compose (7 containers)**.
 
 ---
 

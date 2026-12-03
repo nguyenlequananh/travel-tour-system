@@ -262,6 +262,34 @@ POST /api/v1/admin/batch/departures/import (MultipartFile .csv)
 
 ---
 
+## LUỒNG 9: TRIỂN KHAI CLOUD VPS + CADDY HTTPS + GOOGLE OAUTH2 SAU REVERSE PROXY
+
+### 9.1. Đường đi Request thực tế trên Cloud (`https://103-82-195-201.sslip.io`)
+```text
+Browser (HTTPS :443)
+  ──▶ Caddy Server (Host Ubuntu 22.04 — tự cấp SSL Let's Encrypt)
+        ├── /api/v1/*, /oauth2/authorization/*, /login/oauth2/*, /ws*
+        │     ──▶ 127.0.0.1:8088 (Container travelhub-api-gateway)
+        │           ──▶ lb://CORE-SERVICE (127.0.0.1:8081)
+        │           └── lb://NOTIFICATION-SERVICE (127.0.0.1:8082)
+        └── Mọi route khác (/, /tours/:id, /oauth2/redirect, /admin/*)
+              ──▶ 127.0.0.1:8080 (Container travelhub-frontend Nginx SPA)
+```
+
+### 9.2. Các điểm kỹ thuật quan trọng (dễ bị thầy hỏi khi demo Cloud!)
+1. **Tại sao cần `server.forward-headers-strategy=framework`** (ở `backend/api-gateway/src/main/resources/application.yml` dòng 3 và `backend/core-service/src/main/resources/application.properties` dòng 2)?
+   - Khi chạy sau Reverse Proxy (Caddy HTTPS `:443` → Gateway HTTP `:8088` → Core HTTP `:8081`), nếu thiếu cấu hình này, Spring Security sẽ tưởng server đang chạy `http://172.x.x.x:8081` và tạo sai `redirect_uri` cho Google OAuth2 (gây lỗi `400 redirect_uri_mismatch`).
+   - Bật `forward-headers-strategy=framework` giúp Spring đọc cặp header `X-Forwarded-Proto: https` và `X-Forwarded-Host: 103-82-195-201.sslip.io` từ Caddy → sinh chuẩn `https://103-82-195-201.sslip.io/login/oauth2/code/google`!
+2. **Tại sao phải sửa `eureka.client.service-url.defaultZone=${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:http://localhost:8761/eureka/}`**?
+   - Trong Docker, mỗi container có `localhost` riêng nên service không thể đăng ký vào `localhost:8761` mà phải gọi qua tên container `http://travelhub-eureka:8761/eureka/`. Do key `defaultZone` trong Spring Map phân biệt hoa/thường, khai báo tường minh placeholder `${...}` đảm bảo vừa chạy Localhost vừa chạy Docker mượt mà.
+3. **Bảo mật mạng tầng Cloud VPS (`docker-compose.yml`)**:
+   - Toàn bộ cổng nội bộ MariaDB (`127.0.0.1:3306`), RabbitMQ AMQP (`127.0.0.1:5672`), Core (`127.0.0.1:8081`), Notification (`127.0.0.1:8082`) chỉ lắng nghe trên loopback `127.0.0.1` — chặn tuyệt đối bot từ Internet quét tấn công DB; 7 container vẫn giao tiếp bình thường trong mạng riêng `travelhub-network`.
+   - Cấu hình `healthcheck` cho MariaDB & RabbitMQ (`condition: service_healthy`) và `restart: always` cho toàn bộ 7 container → mỗi khi tắt/bật lại VPS trên CloudFly, cả Caddy và 7 container tự động sống dậy không cần thao tác tay.
+4. **Hỏi đáp nhanh nếu thầy hỏi *"Sao chạy 4 Microservices trên 1 VPS 4GB?"***:
+   - *"Do tối ưu chi phí đồ án sinh viên nên em chạy 7 container cô lập (tách process, port, 2 DB riêng) trên 1 node VPS Ubuntu 22.04 (2 vCPU / 4 GB RAM + 2 GB Swap, tinh chỉnh `JAVA_OPTS` từ `-Xmx256m` đến `-Xmx512m`). Vì toàn bộ đã container hóa bằng Multi-stage `Dockerfile.backend` và định vị động qua Eureka, khi lên quy mô lớn chỉ việc tách image lên Kubernetes (K8s) hoặc nhiều node VPS mà không sửa code!"*
+
+---
+
 ## Mẹo "Sống Còn" Khi Thầy Chất Vấn Code Trong 5 Phút
 1. **Khi thầy chỉ vào 1 tính năng hỏi "xử lý sao?"**, hãy luôn trả lời theo **3 câu đúng thứ tự**:
    - *Câu 1 (Đi qua đâu)*: "Request từ React qua Gateway `:8088` vào Controller X → Service Y..."

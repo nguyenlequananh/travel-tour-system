@@ -192,14 +192,14 @@
       <p style="font-size: 18px; color: #cbd5e1; line-height: 1.55; max-width: 920px;">
         Ứng dụng kiến trúc <strong>Spring Cloud Microservices (4 dịch vụ, 2 CSDL độc lập)</strong> kết hợp <strong>React 19</strong>,
         <strong>VNPay HMAC-SHA512</strong>, <strong>RabbitMQ (Retry &amp; DLQ)</strong>, <strong>Spring Batch 6</strong>,
-        <strong>Trợ lý Gemini AI</strong>, <strong>65/65 Spring Tests</strong> và <strong>Docker Compose</strong>.
+        <strong>Trợ lý Gemini AI</strong>, <strong>65/65 Spring Tests</strong> và triển khai thực tế trên <strong>Cloud VPS HTTPS (Docker Compose)</strong>.
       </p>
 
       <div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px;">
         <span class="badge" style="background: rgba(255,255,255,0.14); color: #fff;">4 Microservices (Eureka + WebFlux Gateway)</span>
         <span class="badge" style="background: rgba(255,255,255,0.14); color: #fff;">6/11 Công nghệ Seminar</span>
-        <span class="badge" style="background: rgba(255,255,255,0.14); color: #fff;">20 Màn hình chuẩn C.R.A.P.</span>
         <span class="badge" style="background: rgba(255,255,255,0.14); color: #fff;">65/65 Tests PASS 100%</span>
+        <span class="badge" style="background: rgba(16, 185, 129, 0.9); color: #fff;">Live Cloud HTTPS (7 Docker Containers)</span>
       </div>
     </div>
 
@@ -209,8 +209,9 @@
         <div style="font-size: 20px; font-weight: 800; margin-top: 3px;">Nguyễn Lê Quân Anh — MSSV: 3123411016</div>
       </div>
       <div style="text-align: right;">
-        <div style="font-size: 13px; color: #99f6e4;">MÃ NGUỒN GITHUB</div>
-        <div style="font-size: 15px; font-weight: 700; margin-top: 3px;">github.com/nguyenlequananh/travel-tour-system</div>
+        <div style="font-size: 13px; color: #99f6e4;">LIVE CLOUD HTTPS &amp; GITHUB</div>
+        <div style="font-size: 15px; font-weight: 800; color: #5eead4; margin-top: 2px;">https://103-82-195-201.sslip.io</div>
+        <div style="font-size: 12.5px; color: #cbd5e1; margin-top: 2px;">github.com/nguyenlequananh/travel-tour-system</div>
       </div>
     </div>
   </div>
@@ -348,7 +349,7 @@
   <text x="99" y="252" text-anchor="middle" fill="#0d6e6e" font-size="10" font-weight="700">Guide (Điểm danh)</text>
   <rect x="40" y="266" width="118" height="24" rx="6" fill="#e6f4f1"/>
   <text x="99" y="282" text-anchor="middle" fill="#0d6e6e" font-size="10" font-weight="700">Admin (13 phân hệ)</text>
-  <text x="99" y="309" text-anchor="middle" fill="#64748b" font-size="9.5">Port :5173 / Nginx :80</text>
+  <text x="99" y="309" text-anchor="middle" fill="#64748b" font-size="9.5">Caddy HTTPS :443 → Nginx</text>
 
   <!-- NODE: EUREKA SERVER -->
   <rect x="260" y="38" width="380" height="54" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
@@ -585,7 +586,7 @@
     </div>
   </div>
   <div class="slide-footer">
-    <span>Tài khoản &amp; dữ liệu đã chuẩn bị sẵn trên hệ thống thực tế — Chuyển sang trình duyệt Live Demo</span>
+    <span>Trình diễn trực tiếp trên Cloud VPS HTTPS: https://103-82-195-201.sslip.io (Dự phòng Localhost sẵn sàng)</span>
     <span>Slide 5 / 8</span>
   </div>
 </section>
@@ -622,8 +623,8 @@
         <p><strong>20 lớp Spring Test (46 Unit · 12 Slice · 7 Integration)</strong> trên H2 + <strong>Công cụ GUI Python</strong> bắn 10 luồng thật (<code>Barrier</code>) qua Gateway kiểm chứng <code>PESSIMISTIC_WRITE</code>.</p>
       </div>
       <div class="card" style="border-top: 4px solid #be185d;">
-        <h3>6. Gemini AI (3 tính năng) · Map · Docker</h3>
-        <p>AI trả <strong>Thẻ Tour thật</strong>, <strong>So sánh 2–3 tour</strong>, <strong>Phác thảo B2B</strong>; <strong>Bản đồ Leaflet</strong> (Haversine) + <strong>Docker Compose 7 container</strong>.</p>
+        <h3>6. Gemini AI · Map · Cloud VPS HTTPS</h3>
+        <p><strong>3 tính năng AI</strong> + <strong>Bản đồ Leaflet</strong>; triển khai thực tế <strong>7 Container Docker</strong> trên <strong>CloudFly Ubuntu 22.04</strong> kèm <strong>Caddy SSL Let's Encrypt</strong> (khóa cổng DB nội bộ <code>127.0.0.1</code>).</p>
       </div>
     </div>
   </div>
@@ -638,9 +639,9 @@
   <div class="slide-header">
     <div>
       <h2>6. Kết quả Đạt được &amp; Minh họa Sản phẩm Thực tế</h2>
-      <div class="sub">Đáp ứng 9/9 yêu cầu bắt buộc + 3 hạng mục điểm cộng nâng cao của học phần Chuyên đề J2EE</div>
+      <div class="sub">Đáp ứng 9/9 yêu cầu bắt buộc + trọn bộ 4 hạng mục điểm cộng nâng cao (gồm Triển khai Cloud HTTPS thật)</div>
     </div>
-    <span class="slide-tag">Kết quả thực nghiệm</span>
+    <span class="slide-tag">Live Cloud · HTTPS</span>
   </div>
   <div class="slide-body" style="padding: 18px 46px 14px;">
     <div class="grid-4" style="margin-bottom: 16px;">
@@ -657,8 +658,8 @@
         <div style="font-size: 12.5px; color: #475569; font-weight: 700; margin-top: 4px;">Spring Test PASS 100%</div>
       </div>
       <div class="card" style="padding: 12px 18px; text-align: center;">
-        <div class="kpi-num" style="color: #e85d04;">7</div>
-        <div style="font-size: 12.5px; color: #475569; font-weight: 700; margin-top: 4px;">Container Docker Compose</div>
+        <div class="kpi-num" style="color: #e85d04;">7 + SSL</div>
+        <div style="font-size: 12.5px; color: #475569; font-weight: 700; margin-top: 4px;">Docker trên Cloud VPS HTTPS</div>
       </div>
     </div>
 
@@ -722,7 +723,7 @@
         Em xin mời Quý Thầy Cô đặt câu hỏi chất vấn &amp; góp ý cho đồ án TravelHub (Q&amp;A — 5 phút)
       </div>
       <div style="font-size: 13.5px; color: #cbd5e1; margin-top: 10px;">
-        Nguyễn Lê Quân Anh · MSSV: 3123411016 · Học phần Chuyên đề J2EE (841468 — Nhóm 01)
+        Nguyễn Lê Quân Anh · MSSV: 3123411016 · Live Cloud HTTPS: <strong style="color:#5eead4;">https://103-82-195-201.sslip.io</strong>
       </div>
     </div>
   </div>

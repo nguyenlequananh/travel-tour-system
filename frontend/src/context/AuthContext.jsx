@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { message } from 'antd';
 
 const AuthContext = createContext(null);
@@ -33,7 +33,7 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  const login = (userData, userToken) => {
+  const login = useCallback((userData, userToken) => {
     if (!userData) return;
     setUser(userData);
     setToken(userToken || userData.token);
@@ -41,7 +41,7 @@ export const AuthProvider = ({ children }) => {
     if (userToken || userData.token) {
       localStorage.setItem('token', userToken || userData.token);
     }
-  };
+  }, []);
 
   const logout = () => {
     setUser(null);

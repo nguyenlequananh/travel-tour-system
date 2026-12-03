@@ -1,21 +1,32 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { message, Spin } from 'antd';
 import { useAuth } from '../context/AuthContext';
+
+const decodeJwtPayloadUtf8 = (token) => {
+  const payloadBase64Url = token.split('.')[1];
+  const base64 = payloadBase64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+  const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+};
 
 const OAuth2RedirectHandler = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const processedRef = useRef(false);
 
   useEffect(() => {
+    if (processedRef.current) return;
+    processedRef.current = true;
+
     const params = new URLSearchParams(location.search);
     const token = params.get('token');
 
     if (token) {
       try {
-        const payloadBase64 = token.split('.')[1];
-        const decodedPayload = JSON.parse(atob(payloadBase64));
+        const decodedPayload = decodeJwtPayloadUtf8(token);
 
         const user = {
           id: decodedPayload.userId,
@@ -29,22 +40,22 @@ const OAuth2RedirectHandler = () => {
         message.success(`Đăng nhập Google thành công! Chào mừng ${user.fullName}`);
 
         if (user.roles.includes('ROLE_ADMIN') || user.roles.includes('ADMIN')) {
-          navigate('/admin/dashboard');
+          navigate('/admin/dashboard', { replace: true });
         } else if (user.roles.includes('ROLE_GUIDE') || user.roles.includes('GUIDE')) {
-          navigate('/guide');
+          navigate('/guide', { replace: true });
         } else {
-          navigate('/');
+          navigate('/', { replace: true });
         }
       } catch (err) {
         console.error('Lỗi giải mã token OAuth2:', err);
         message.error('Lỗi khi xử lý token đăng nhập!');
-        navigate('/');
+        navigate('/', { replace: true });
       }
     } else {
       message.error('Đăng nhập Google thất bại!');
-      navigate('/');
+      navigate('/', { replace: true });
     }
-  }, [location, navigate, login]);
+  }, [location.search, navigate, login]);
 
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
