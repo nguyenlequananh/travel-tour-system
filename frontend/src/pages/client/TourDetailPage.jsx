@@ -186,14 +186,11 @@ const TourDetailPage = () => {
 
     setSubmittingReview(true);
     try {
-      await reviewService.createReview(
-        {
-          tourId: Number(id),
-          rating: values.rating,
-          comment: values.comment,
-        },
-        savedUser.id
-      );
+      await reviewService.createReview(savedUser.id, {
+        tourId: Number(id),
+        rating: values.rating,
+        comment: values.comment,
+      });
       message.success('Cảm ơn bạn đã gửi đánh giá!');
       reviewForm.resetFields();
       fetchReviews();
